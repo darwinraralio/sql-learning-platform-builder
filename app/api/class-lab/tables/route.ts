@@ -27,15 +27,31 @@ export async function GET(request: Request) {
 
     const result = await client.query(
       `SELECT t.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable,
-              c.column_default, c.is_identity, c.ordinal_position
+              c.column_default, c.is_identity, c.ordinal_position,
+              kcu.ordinal_position AS primary_key_position
        FROM information_schema.tables AS t
        JOIN information_schema.columns AS c
-         ON c.table_schema = t.table_schema AND c.table_name = t.table_name
+         ON c.table_catalog = t.table_catalog
+        AND c.table_schema = t.table_schema
+        AND c.table_name = t.table_name
+       LEFT JOIN information_schema.table_constraints AS tc
+         ON tc.table_catalog = t.table_catalog
+        AND tc.table_schema = t.table_schema
+        AND tc.table_name = t.table_name
+        AND tc.constraint_type = 'PRIMARY KEY'
+       LEFT JOIN information_schema.key_column_usage AS kcu
+         ON kcu.constraint_catalog = tc.constraint_catalog
+        AND kcu.constraint_schema = tc.constraint_schema
+        AND kcu.constraint_name = tc.constraint_name
+        AND kcu.table_catalog = tc.table_catalog
+        AND kcu.table_schema = tc.table_schema
+        AND kcu.table_name = tc.table_name
+        AND kcu.column_name = c.column_name
        WHERE t.table_schema = 'class_lab' AND t.table_type = 'BASE TABLE'
        ORDER BY t.table_name, c.ordinal_position`,
     )
 
-    const tableMap = new Map<string, { name: string; columns: Array<{ name: string; type: string; nullable: boolean; hasDefault: boolean }> }>()
+    const tableMap = new Map<string, { name: string; columns: Array<{ name: string; type: string; nullable: boolean; hasDefault: boolean; primaryKey: boolean }> }>()
     for (const row of result.rows) {
       if (!tableMap.has(row.table_name)) tableMap.set(row.table_name, { name: row.table_name, columns: [] })
       tableMap.get(row.table_name)!.columns.push({
@@ -43,6 +59,7 @@ export async function GET(request: Request) {
         type: row.data_type === 'USER-DEFINED' ? row.udt_name : row.data_type,
         nullable: row.is_nullable === 'YES',
         hasDefault: row.column_default !== null || row.is_identity === 'YES',
+        primaryKey: row.primary_key_position !== null,
       })
     }
 

@@ -403,6 +403,10 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .class-lab-intro h1 { margin: 0; color: #1e3439; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(25px, 3vw, 34px); font-weight: 500; letter-spacing: -.7px; line-height: 1.1; }
 .class-lab-intro p { max-width: 580px; margin: 7px 0 0; color: #75847e; font-size: 10px; line-height: 1.6; }
 .class-lab-auto-sync { display: inline-flex; align-items: center; gap: 8px; color: #6e7c75; font-size: 9px; white-space: nowrap; }
+.class-lab-row-access { display: inline-flex; align-items: center; gap: 6px; color: #8a6954; font-size: 9px; white-space: nowrap; }
+.class-lab-row-access > span { width: 6px; height: 6px; border-radius: 50%; background: #c18b62; }
+.class-lab-row-access.is-enabled { color: #39745b; }
+.class-lab-row-access.is-enabled > span { background: #4b9b78; }
 .class-lab-switch { position: relative; width: 32px; height: 18px; padding: 2px; border: 0; border-radius: 999px; background: #cbd4ce; transition: background .16s; }
 .class-lab-switch[aria-checked="true"] { background: #41896e; }
 .class-lab-switch span { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(26, 54, 42, .18); transition: transform .16s; }
@@ -444,6 +448,16 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .class-lab-data-table tr:hover td { background: #fafcf9; }
 .class-lab-null { color: #a1aaa3; font-family: var(--font-mono); font-style: italic; }
 .class-lab-row-note { padding: 7px 11px; border-top: 1px solid #eff2ef; color: #929e97; font-size: 8px; }
+.class-lab-row-actions { display: flex; align-items: center; gap: 5px; }
+.class-lab-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 24px; padding: 0 6px; border: 1px solid #e3e9e3; border-radius: 5px; background: #fff; color: #4d7160; font-size: 8px; font-weight: 650; }
+.class-lab-row-action:hover { border-color: #bfd7c8; background: #f8fbf8; }
+.class-lab-row-action.is-danger { color: #9a5548; }
+.class-lab-row-action.is-danger:hover { border-color: #edd6cf; background: #fff8f6; }
+.class-lab-row-action:disabled { cursor: wait; opacity: .6; }
+.class-lab-row-action svg { width: 11px; height: 11px; }
+.class-lab-row-edit { display: flex; flex-direction: column; gap: 9px; padding: 11px; border-top: 1px solid #edf0ed; background: #fcfdfb; }
+.class-lab-row-edit-actions { display: flex; align-items: center; gap: 7px; }
+.class-lab-row-edit-actions .class-lab-insert-button { min-height: 28px; }
 .class-lab-insert { display: flex; flex-direction: column; gap: 9px; padding: 11px; border-top: 1px solid #edf0ed; background: #fcfdfb; }
 .class-lab-insert-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .class-lab-insert-head strong { color: #53645b; font-size: 9px; }
@@ -499,6 +513,13 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .class-lab-reset-submit { min-height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: #9a5548; color: #fff; font-size: 8px; font-weight: 700; }
 .class-lab-reset-submit:hover { background: #854739; }
 .class-lab-reset-submit:disabled { opacity: .65; }
+.class-lab-permission-control { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 11px; border: 1px solid #e8ecdf; border-radius: 7px; background: #fff; }
+.class-lab-permission-control strong { color: #485a4d; font-size: 9px; }
+.class-lab-permission-control p { max-width: 480px; margin: 3px 0 0; }
+.class-lab-permission-switch-wrap { display: inline-flex; align-items: center; gap: 8px; color: #6e7c75; font-size: 9px; }
+.class-lab-permission-switch-wrap .class-lab-switch:disabled { cursor: wait; opacity: .65; }
+.class-lab-inline-error { margin: 8px 0; color: #9a5548; font-size: 8px; }
+.class-lab-reset-explanation { flex: 1; color: #8b8269; font-size: 8px; line-height: 1.5; }
 .class-lab-status { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: #74837b; font-size: 8px; }
 .class-lab-status svg { width: 12px; height: 12px; color: #73977c; }
 .class-lab-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; color: #97a29b; font-size: 8px; }
@@ -527,4 +548,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .class-lab-reset-form { align-items: stretch; flex-direction: column; }
   .class-lab-reset-form input { max-width: none; }
   .class-lab-footer { flex-direction: column; }
+  .class-lab-controls { flex-wrap: wrap; }
+  .class-lab-row-actions { align-items: flex-start; flex-direction: column; }
+  .class-lab-permission-control { align-items: flex-start; flex-direction: column; }
+  .class-lab-reset-form { align-items: stretch; }
 }

@@ -12,3 +12,13 @@ $$;
 GRANT USAGE, CREATE ON SCHEMA class_lab TO class_lab_student;
 GRANT USAGE ON SCHEMA public TO class_lab_student;
 GRANT SELECT ON TABLE public.courses, public.departments, public.enrollments, public.students TO class_lab_student;
+
+CREATE TABLE IF NOT EXISTS public.class_lab_settings (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  allow_student_row_changes BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.class_lab_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+REVOKE ALL ON TABLE public.class_lab_settings FROM PUBLIC;
+REVOKE ALL ON TABLE public.class_lab_settings FROM class_lab_student;

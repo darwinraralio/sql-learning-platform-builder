@@ -20,7 +20,7 @@
 2. Select the default Next.js build settings and deploy.
 3. After deployment, open the app and select **Instructor mode → Sign in securely → Seed database**. This creates the sample `departments`, `courses`, `students`, `enrollments`, and `challenges` tables and idempotently inserts example records and guided lessons.
 4. Use **Instructor mode** to run one-off SQL, create tables and records, or add and edit challenges. The student workspace discovers public tables and columns from PostgreSQL’s information schema.
-5. To enable the shared classroom, run `database/class-lab-setup.sql` once in the connected PostgreSQL provider’s SQL editor as the database owner. This creates the isolated `class_lab` schema and restricted `class_lab_student` role. Students can open `/class-lab`; share that URL with the class. The instructor reset control requires the `ADMIN_PASSWORD` and only drops tables inside `class_lab`.
+5. To enable the shared classroom, run `database/class-lab-setup.sql` once in the connected PostgreSQL provider’s SQL editor as the database owner. This creates the isolated `class_lab` schema, restricted `class_lab_student` role, and a private `public.class_lab_settings` row-change setting (off by default). Students can open `/class-lab`; share that URL with the class. The instructor can sign in there to enable or disable row updates and deletes across student browsers. Reset still requires the `ADMIN_PASSWORD` and only drops tables inside `class_lab`.
 
 ## Database and security notes
 
