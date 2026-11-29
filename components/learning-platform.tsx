@@ -118,6 +118,7 @@ export function LearningPlatform() {
         <div className="header-course"><span className="course-breadcrumb">COURSE / DATABASE SYSTEMS</span><span className="header-divider" /><span className="header-module">Interactive lab</span></div>
         <div className="header-actions">
           <span className="saved-indicator"><span /> Live database</span>
+          <a className="instructor-entry class-lab-entry" href="/class-lab" aria-label="Open the shared class lab" title="Class lab"><Table2 aria-hidden="true" /> Class lab</a>
           <button className="instructor-entry" onClick={() => setShowAdmin(true)}><LockKeyhole aria-hidden="true" /> Instructor mode</button>
           <span className="student-avatar" aria-label="Student profile">S</span>
         </div>
