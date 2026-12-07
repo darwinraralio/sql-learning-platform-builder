@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   try {
     const result = await pool.query(
-      `SELECT id, title, topic, difficulty, prompt, hint
-       FROM public.challenges ORDER BY sort_order, id`,
+      `SELECT id, title, topic, difficulty, points, prompt, hint, COALESCE(order_index, sort_order) AS order_index
+       FROM public.challenges ORDER BY COALESCE(order_index, sort_order), id`,
     )
     return NextResponse.json({ challenges: result.rows })
   } catch (error) {

@@ -10,7 +10,7 @@ export async function GET() {
   if (!await isAdminRequest()) return NextResponse.json({ error: 'Sign in to instructor mode to manage challenges.' }, { status: 401 })
   try {
     const result = await pool.query(
-      `SELECT id, title, topic, difficulty, prompt, reference_query, hint FROM public.challenges ORDER BY sort_order, id`,
+      `SELECT id, title, topic, difficulty, prompt, hint FROM public.challenges ORDER BY sort_order, id`,
     )
     return NextResponse.json({ challenges: result.rows })
   } catch (error) {
@@ -18,7 +18,7 @@ export async function GET() {
   }
 }
 
-function validateChallenge(body: Record<string, unknown>) {
+function validateChallenge(body: Record<string, unknown>, allowSavedReference = false) {
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   const topic = typeof body.topic === 'string' ? body.topic.trim() : ''
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -30,7 +30,9 @@ function validateChallenge(body: Record<string, unknown>) {
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(String(difficulty))) {
     throw new Error('Choose Beginner, Intermediate, or Advanced difficulty.')
   }
-  const reference = validateStudentSelect(body.referenceQuery)
+  const rawReference = typeof body.referenceQuery === 'string' ? body.referenceQuery.trim() : ''
+  if (!rawReference && !allowSavedReference) throw new Error('Add a read-only reference query for the new challenge.')
+  const reference = rawReference ? validateStudentSelect(rawReference) : null
   return { title, topic, prompt, hint, difficulty, reference }
 }
 
@@ -57,10 +59,10 @@ export async function PUT(request: Request) {
   try {
     const body = await request.json()
     if (!Number.isInteger(body?.id) || body.id < 1) return NextResponse.json({ error: 'Choose a challenge to update.' }, { status: 400 })
-    const challenge = validateChallenge(body)
+    const challenge = validateChallenge(body, true)
     const result = await pool.query(
       `UPDATE public.challenges
-       SET title = $1, topic = $2, difficulty = $3, prompt = $4, reference_query = $5, hint = $6
+       SET title = $1, topic = $2, difficulty = $3, prompt = $4, reference_query = COALESCE($5, reference_query), hint = $6
        WHERE id = $7 RETURNING id`,
       [challenge.title, challenge.topic, challenge.difficulty, challenge.prompt, challenge.reference, challenge.hint, body.id],
     )
