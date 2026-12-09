@@ -399,10 +399,10 @@ export function ClassLabPlayground() {
   return (
     <div className="class-lab">
       <header className="class-lab-header">
-        <a className="class-lab-brand" href="/" aria-label="Northstar SQL Studio home">
+        <a className="class-lab-brand" href="/" aria-label="DGR SQLStudio home">
           <span className="class-lab-brand-mark"><Database aria-hidden="true" /></span>
           <span className="class-lab-brand-copy">
-            <strong>Northstar</strong>
+            <strong>DGR</strong>
             <span>SQL learning studio</span>
           </span>
         </a>

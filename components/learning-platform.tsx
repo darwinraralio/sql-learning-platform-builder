@@ -111,9 +111,9 @@ export function LearningPlatform() {
   return (
     <main className="min-h-screen bg-[#f5f6f4] text-[#182b35]">
       <header className="app-header">
-        <a className="brand-lockup" href="#workspace" aria-label="Northstar SQL home">
+        <a className="brand-lockup" href="#workspace" aria-label="DGR SQLStudio home">
           <span className="brand-mark"><DatabaseZap aria-hidden="true" /></span>
-          <span className="brand-copy"><strong>Northstar</strong><span>SQL studio</span></span>
+          <span className="brand-copy"><strong>DGR</strong><span>SQLStudio</span></span>
         </a>
         <div className="header-course"><span className="course-breadcrumb">COURSE / DATABASE SYSTEMS</span><span className="header-divider" /><span className="header-module">Interactive lab</span></div>
   <div className="header-actions">
@@ -201,7 +201,7 @@ export function LearningPlatform() {
             </section>
           </div>
         </section>
-        <footer className="app-footer"><span>Northstar SQL Studio <span>·</span> Learn by exploring</span><span><span className="footer-dot" /> Database connected</span></footer>
+        <footer className="app-footer"><span>DGR SQLStudio <span>·</span> Learn by exploring</span><span><span className="footer-dot" /> Database connected</span></footer>
       </div>
       {showAdmin && <InstructorPanel onClose={() => setShowAdmin(false)} onSchemaChanged={() => refreshSchema()} onChallengesChanged={() => refreshChallenges()} />}
     </main>

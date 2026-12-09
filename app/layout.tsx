@@ -1,11 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export const metadata: Metadata = {
-  title: 'Northstar SQL Studio | Fundamentals of Database Systems',
+  title: 'DGR SQLStudio | Fundamentals of Database Systems',
   description: 'An interactive PostgreSQL learning lab for exploring relational data, practicing SQL, and mastering database fundamentals.',
-  applicationName: 'Northstar SQL Studio',
+  applicationName: 'DGR SQLStudio',
   generator: 'Next.js',
   icons: {
     icon: [
@@ -27,8 +28,11 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light',
-  themeColor: '#f5f6f4',
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f6f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#151d1b' },
+  ],
 }
 
 export default function RootLayout({
@@ -40,6 +44,7 @@ export default function RootLayout({
     <html lang="en" className="bg-background">
       <body className="antialiased">
         {children}
+        <ThemeToggle />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

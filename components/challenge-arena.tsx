@@ -95,7 +95,7 @@ export function ChallengeArena() {
   return (
     <main className="arena-page">
       <header className="arena-header">
-        <Link className="arena-brand" href="/"><span className="arena-mark"><Database aria-hidden="true" /></span><span><strong>Northstar</strong><small>SQL learning lab</small></span></Link>
+        <Link className="arena-brand" href="/"><span className="arena-mark"><Database aria-hidden="true" /></span><span><strong>DGR</strong><small>SQLStudio</small></span></Link>
         <nav className="arena-nav" aria-label="SQL learning"><Link className="is-current" href="/challenges">Challenges</Link><Link href="/leaderboard">Leaderboard</Link><Link href="/challenges/instructor">Instructor</Link></nav>
         <div className="arena-header-student">{student ? <><span className="online-dot" />{student.fullName}<button className="icon-quiet" onClick={signOut} aria-label="Sign out" title="Sign out"><LogOut aria-hidden="true" /></button></> : <span className="guest-tag">Guest mode</span>}</div>
       </header>
