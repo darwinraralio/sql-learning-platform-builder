@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import { pool, publicError, quoteIdentifier } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -223,9 +224,11 @@ async function mutateRecord(request: Request, mutation: Mutation) {
 }
 
 export async function PATCH(request: Request) {
+  if (!await isModuleEnabled('classLab')) return NextResponse.json({ error: 'Class Lab is currently hidden.' }, { status: 404 })
   return mutateRecord(request, 'update')
 }
 
 export async function DELETE(request: Request) {
+  if (!await isModuleEnabled('classLab')) return NextResponse.json({ error: 'Class Lab is currently hidden.' }, { status: 404 })
   return mutateRecord(request, 'delete')
 }

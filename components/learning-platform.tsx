@@ -1,9 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR, { mutate as mutateSWR } from 'swr'
+import type { ModuleKey, ModuleVisibility } from '@/lib/module-visibility'
 import {
-  BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Code2, Database, DatabaseZap,
+  BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Code2, Database, DatabaseZap, Eye,
   GraduationCap, LayoutTemplate, Lightbulb, ListFilter, LoaderCircle, LockKeyhole, Play, Plus, RefreshCw,
   Search, ShieldCheck, Sparkles, Table2, TerminalSquare, X,
 } from 'lucide-react'
@@ -21,6 +22,15 @@ const fetcher = async (url: string) => {
   return data
 }
 const sampleSQL = 'SELECT s.first_name, s.last_name, c.title, e.grade\nFROM students s\nJOIN enrollments e ON e.student_id = s.student_id\nJOIN courses c ON c.course_id = e.course_id\nWHERE e.grade IS NOT NULL\nORDER BY s.last_name, c.title\nLIMIT 10'
+const moduleLabels: Record<ModuleKey, string> = {
+  sqlWorkspace: 'SQL learning workspace',
+  guidedLessons: 'Guided lessons',
+  challengeArena: 'Challenge Arena',
+  classLab: 'Class Lab',
+  formDesigner: 'Form Designer',
+  leaderboard: 'Leaderboard',
+}
+const moduleItems = Object.entries(moduleLabels) as Array<[ModuleKey, string]>
 
 function displayValue(value: unknown) {
   if (value === null || value === undefined) return 'NULL'
@@ -29,11 +39,17 @@ function displayValue(value: unknown) {
   return String(value)
 }
 
-export function LearningPlatform() {
-  const { data: schemaData, isLoading: schemaLoading, mutate: refreshSchema } = useSWR<{ tables: SchemaTable[] }>('/api/schema', fetcher)
-  const { data: challengeData, isLoading: challengesLoading, mutate: refreshChallenges } = useSWR<{ challenges: Challenge[] }>('/api/challenges', fetcher)
+export function LearningPlatform({ initialModuleVisibility }: { initialModuleVisibility: ModuleVisibility }) {
+  const { data: moduleData } = useSWR<{ modules: ModuleVisibility }>('/api/module-settings', fetcher, {
+    fallbackData: { modules: initialModuleVisibility },
+    refreshInterval: 5_000,
+  })
+  const sqlWorkspaceEnabled = moduleData?.modules.sqlWorkspace !== false
+  const { data: schemaData, isLoading: schemaLoading, mutate: refreshSchema } = useSWR<{ tables: SchemaTable[] }>(sqlWorkspaceEnabled ? '/api/schema' : null, fetcher)
+  const guidedLessonsEnabled = moduleData?.modules.guidedLessons !== false
+  const { data: challengeData, isLoading: challengesLoading, mutate: refreshChallenges } = useSWR<{ challenges: Challenge[] }>(guidedLessonsEnabled ? '/api/challenges' : null, fetcher)
   const tables = schemaData?.tables ?? []
-  const challenges = challengeData?.challenges ?? []
+  const challenges = guidedLessonsEnabled ? challengeData?.challenges ?? [] : []
   const [sql, setSql] = useState(sampleSQL)
   const [mode, setMode] = useState<'sandbox' | 'guided'>('sandbox')
   const [sideTab, setSideTab] = useState<'schema' | 'challenges'>('schema')
@@ -47,6 +63,13 @@ export function LearningPlatform() {
   const [isPreviewing, setIsPreviewing] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [filter, setFilter] = useState('')
+
+  useEffect(() => {
+    if (!guidedLessonsEnabled) {
+      setMode('sandbox')
+      setSideTab('schema')
+    }
+  }, [guidedLessonsEnabled])
 
   const activeChallenge = challenges.find((challenge) => challenge.id === activeChallengeId) ?? challenges[0]
   const filteredTables = useMemo(() => tables.filter((table) => table.name.toLowerCase().includes(filter.toLowerCase())), [tables, filter])
@@ -118,29 +141,29 @@ export function LearningPlatform() {
         <div className="header-course"><span className="course-breadcrumb">COURSE / DATABASE SYSTEMS</span><span className="header-divider" /><span className="header-module">Interactive lab</span></div>
   <div className="header-actions">
   <span className="saved-indicator"><span /> Live database</span>
-  <a className="instructor-entry" href="/challenges" aria-label="Open the challenge arena" title="Challenge Arena"><Sparkles aria-hidden="true" /> Challenge Arena</a>
-  <a className="instructor-entry" href="/leaderboard" aria-label="Open the class leaderboard" title="Leaderboard"><GraduationCap aria-hidden="true" /> Leaderboard</a>
-  <a className="instructor-entry class-lab-entry" href="/class-lab" aria-label="Open the shared class lab" title="Class lab"><Table2 aria-hidden="true" /> Class lab</a>
-          <a className="instructor-entry" href="/form-builder" aria-label="Open the visual form designer" title="Visual form designer"><LayoutTemplate aria-hidden="true" /> Form designer</a>
+  {moduleData?.modules.challengeArena !== false && <a className="instructor-entry" href="/challenges" aria-label="Open the challenge arena" title="Challenge Arena"><Sparkles aria-hidden="true" /> Challenge Arena</a>}
+  {moduleData?.modules.leaderboard !== false && <a className="instructor-entry" href="/leaderboard" aria-label="Open the class leaderboard" title="Leaderboard"><GraduationCap aria-hidden="true" /> Leaderboard</a>}
+  {moduleData?.modules.classLab !== false && <a className="instructor-entry class-lab-entry" href="/class-lab" aria-label="Open the shared class lab" title="Class lab"><Table2 aria-hidden="true" /> Class lab</a>}
+          {moduleData?.modules.formDesigner !== false && <a className="instructor-entry" href="/form-builder" aria-label="Open the visual form designer" title="Visual form designer"><LayoutTemplate aria-hidden="true" /> Form designer</a>}
           <button className="instructor-entry" onClick={() => setShowAdmin(true)}><LockKeyhole aria-hidden="true" /> Instructor mode</button>
           <span className="student-avatar" aria-label="Student profile">S</span>
         </div>
       </header>
 
-      <div className="page-wrap" id="workspace">
+      {sqlWorkspaceEnabled ? <div className="page-wrap" id="workspace">
         <section className="welcome-row">
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> FUNDAMENTALS OF DATABASE SYSTEMS <span className="eyebrow-dot">·</span> WEEK 04</div>
             <h1>Think in queries.</h1>
             <p className="welcome-copy">Explore relational data, write SQL, and build confidence one result at a time.</p>
           </div>
-          <div className="progress-card"><div className="progress-icon"><GraduationCap aria-hidden="true" /></div><div><span className="progress-label">GUIDED PRACTICE</span><strong>Query fundamentals <span>{challenges.length} lessons</span></strong><div className="progress-track"><span style={{ width: `${Math.min(challenges.length * 12.5, 100)}%` }} /></div></div><ChevronRight className="progress-arrow" aria-hidden="true" /></div>
+          {guidedLessonsEnabled && <div className="progress-card"><div className="progress-icon"><GraduationCap aria-hidden="true" /></div><div><span className="progress-label">GUIDED PRACTICE</span><strong>Query fundamentals <span>{challenges.length} lessons</span></strong><div className="progress-track"><span style={{ width: `${Math.min(challenges.length * 12.5, 100)}%` }} /></div></div><ChevronRight className="progress-arrow" aria-hidden="true" /></div>}
         </section>
 
         <div className="mode-bar">
           <div className="mode-switch" role="tablist" aria-label="Learning mode">
             <button className={mode === 'sandbox' ? 'mode-option active' : 'mode-option'} onClick={() => { setMode('sandbox'); setFeedback(null) }} role="tab" aria-selected={mode === 'sandbox'}><TerminalSquare aria-hidden="true" /> Open sandbox</button>
-            <button className={mode === 'guided' ? 'mode-option active' : 'mode-option'} onClick={() => { setMode('guided'); setSideTab('challenges'); if (activeChallenge) setActiveChallengeId(activeChallenge.id) }} role="tab" aria-selected={mode === 'guided'}><BookOpen aria-hidden="true" /> Guided challenges <span className="mode-count">{challenges.length || '—'}</span></button>
+            {guidedLessonsEnabled && <button className={mode === 'guided' ? 'mode-option active' : 'mode-option'} onClick={() => { setMode('guided'); setSideTab('challenges'); if (activeChallenge) setActiveChallengeId(activeChallenge.id) }} role="tab" aria-selected={mode === 'guided'}><BookOpen aria-hidden="true" /> Guided challenges <span className="mode-count">{challenges.length || '—'}</span></button>}
           </div>
           <div className="workspace-hint"><span className="shortcut-key">⌘</span><span className="shortcut-key">↵</span><span>to run your query</span></div>
         </div>
@@ -149,7 +172,7 @@ export function LearningPlatform() {
           <aside className="schema-panel panel-card">
             <div className="side-tabs" role="tablist" aria-label="Workspace sidebar">
               <button className={sideTab === 'schema' ? 'side-tab selected' : 'side-tab'} onClick={() => setSideTab('schema')} role="tab" aria-selected={sideTab === 'schema'}><Database aria-hidden="true" /> Explorer</button>
-              <button className={sideTab === 'challenges' ? 'side-tab selected' : 'side-tab'} onClick={() => setSideTab('challenges')} role="tab" aria-selected={sideTab === 'challenges'}><BookOpen aria-hidden="true" /> Lessons</button>
+              {guidedLessonsEnabled && <button className={sideTab === 'challenges' ? 'side-tab selected' : 'side-tab'} onClick={() => setSideTab('challenges')} role="tab" aria-selected={sideTab === 'challenges'}><BookOpen aria-hidden="true" /> Lessons</button>}
             </div>
             {sideTab === 'schema' ? (
               <div className="sidebar-content">
@@ -203,7 +226,7 @@ export function LearningPlatform() {
           </div>
         </section>
         <footer className="app-footer"><span>DGR SQLStudio <span>·</span> Learn by exploring</span><span><span className="footer-dot" /> Database connected</span></footer>
-      </div>
+      </div> : <section className="module-unavailable" id="workspace" aria-labelledby="workspace-hidden-title"><p>Module unavailable</p><h1 id="workspace-hidden-title">SQL learning workspace is currently hidden</h1><p>Your instructor has hidden the SQL workspace. Use another visible module in the navigation above.</p></section>}
       {showAdmin && <InstructorPanel onClose={() => setShowAdmin(false)} onSchemaChanged={() => refreshSchema()} onChallengesChanged={() => refreshChallenges()} />}
     </main>
   )
@@ -214,8 +237,9 @@ function InstructorPanel({ onClose, onSchemaChanged, onChallengesChanged }: { on
   const authenticated = session?.authenticated === true
   const { data: schemaData } = useSWR<{ tables: SchemaTable[] }>(authenticated ? '/api/schema' : null, fetcher)
   const { data: challengeData, mutate: refreshAdminChallenges } = useSWR<{ challenges: Challenge[] }>(authenticated ? '/api/admin/challenges' : null, fetcher)
+  const { data: moduleSettings, mutate: refreshModuleSettings } = useSWR<{ modules: ModuleVisibility }>(authenticated ? '/api/module-settings' : null, fetcher)
   const [password, setPassword] = useState('')
-  const [tab, setTab] = useState<'sql' | 'tables' | 'challenges'>('sql')
+  const [tab, setTab] = useState<'sql' | 'tables' | 'challenges' | 'modules'>('sql')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -317,6 +341,15 @@ function InstructorPanel({ onClose, onSchemaChanged, onChallengesChanged }: { on
     setNotice('Instructor session ended.')
   }
 
+  async function changeModuleVisibility(module: ModuleKey, enabled: boolean) {
+    try {
+      const data = await adminRequest('/api/module-settings', 'PATCH', { module, enabled })
+      await refreshModuleSettings(data, false)
+      setNotice(`${moduleLabels[module]} is now ${enabled ? 'visible' : 'hidden'} to students.`)
+      await mutateSWR('/api/module-settings', data, false)
+    } catch { /* error is shown inline */ }
+  }
+
   const selectedTable = schemaData?.tables.find((table) => table.name === recordTable)
 
   return <div className="admin-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -324,7 +357,7 @@ function InstructorPanel({ onClose, onSchemaChanged, onChallengesChanged }: { on
       <div className="admin-header"><div className="admin-brand"><span className="admin-brand-icon"><LockKeyhole aria-hidden="true" /></span><div><span>COURSE ADMINISTRATION</span><h2 id="admin-title">Instructor mode</h2></div></div><button className="admin-close" onClick={onClose} aria-label="Close instructor mode"><X aria-hidden="true" /></button></div>
       {!authenticated ? <div className="admin-login-wrap"><div className="login-illustration"><ShieldCheck aria-hidden="true" /></div><span className="admin-kicker">RESTRICTED ACCESS</span><h3>Welcome, instructor.</h3><p>Sign in with the administrator password to manage your course database, tables, and challenges.</p><form onSubmit={login} className="admin-login-form"><label htmlFor="admin-password">Instructor password</label><input id="admin-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required /><button className="admin-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <LockKeyhole aria-hidden="true" />} Sign in securely</button></form>{error && <div className="admin-inline-error" role="alert">{error}</div>}<div className="secure-note"><ShieldCheck aria-hidden="true" /> Protected by a signed, HTTP-only session cookie</div></div> : <>
         <div className="admin-session-bar"><span><span className="session-dot" /> Secure instructor session</span><button onClick={() => void logout()}>Sign out</button></div>
-        <div className="admin-tabs" role="tablist" aria-label="Instructor tools"><button onClick={() => setTab('sql')} className={tab === 'sql' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'sql'}><TerminalSquare aria-hidden="true" /> SQL console</button><button onClick={() => setTab('tables')} className={tab === 'tables' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'tables'}><Table2 aria-hidden="true" /> Tables & rows</button><button onClick={() => setTab('challenges')} className={tab === 'challenges' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'challenges'}><BookOpen aria-hidden="true" /> Challenges</button></div>
+        <div className="admin-tabs" role="tablist" aria-label="Instructor tools"><button onClick={() => setTab('sql')} className={tab === 'sql' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'sql'}><TerminalSquare aria-hidden="true" /> SQL console</button><button onClick={() => setTab('tables')} className={tab === 'tables' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'tables'}><Table2 aria-hidden="true" /> Tables & rows</button><button onClick={() => setTab('challenges')} className={tab === 'challenges' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'challenges'}><BookOpen aria-hidden="true" /> Challenges</button><button onClick={() => setTab('modules')} className={tab === 'modules' ? 'admin-tab active' : 'admin-tab'} role="tab" aria-selected={tab === 'modules'}><Eye aria-hidden="true" /> Modules</button></div>
         <div className="admin-content">
           {notice && <div className="admin-notice"><Check aria-hidden="true" /> {notice}<button onClick={() => setNotice('')} aria-label="Dismiss message"><X aria-hidden="true" /></button></div>}
           {error && <div className="admin-inline-error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X aria-hidden="true" /></button></div>}
@@ -333,6 +366,38 @@ function InstructorPanel({ onClose, onSchemaChanged, onChallengesChanged }: { on
             <form className="admin-form record-form" onSubmit={addRecord}><h4><Plus aria-hidden="true" /> Add a record</h4><label>Choose table<select value={recordTable} onChange={(event) => { setRecordTable(event.target.value); setRecordValues({}) }} required><option value="">Select a table...</option>{(schemaData?.tables ?? []).map((table) => <option key={table.name} value={table.name}>{table.name}</option>)}</select></label>{selectedTable?.columns.map((column) => <label key={column.name}>{column.name} <span className="field-type">{column.type}</span><input value={recordValues[column.name] ?? ''} onChange={(event) => setRecordValues((current) => ({ ...current, [column.name]: event.target.value }))} placeholder={column.nullable ? 'Leave blank to use default' : `Enter ${column.type}`} /></label>)}<button className="admin-primary compact" type="submit" disabled={busy || !recordTable}><Plus aria-hidden="true" /> Insert record</button></form>
           </div>}
           {tab === 'challenges' && <div className="admin-section"><div className="admin-section-heading"><div><span className="admin-kicker">GUIDED LEARNING</span><h3>{editingChallenge ? 'Edit challenge' : 'Challenge manager'}</h3><p>Create a challenge with its reference query and a student-facing hint.</p></div></div><form className="admin-form challenge-form" onSubmit={saveChallenge}><label>Challenge title<input value={challengeForm.title} onChange={(event) => setChallengeForm((current) => ({ ...current, title: event.target.value }))} placeholder="e.g. Students per department" required /></label><div className="form-split"><label>Topic<select value={challengeForm.topic} onChange={(event) => setChallengeForm((current) => ({ ...current, topic: event.target.value }))}>{['Basic SELECT', 'WHERE · ORDER BY · LIMIT', 'Aggregate functions', 'GROUP BY · HAVING', 'INNER JOIN', 'LEFT JOIN', 'NULL handling', 'Subqueries'].map((topic) => <option key={topic}>{topic}</option>)}</select></label><label>Difficulty<select value={challengeForm.difficulty} onChange={(event) => setChallengeForm((current) => ({ ...current, difficulty: event.target.value }))}>{['Beginner', 'Intermediate', 'Advanced'].map((difficulty) => <option key={difficulty}>{difficulty}</option>)}</select></label></div><label>Student prompt<textarea rows={3} value={challengeForm.prompt} onChange={(event) => setChallengeForm((current) => ({ ...current, prompt: event.target.value }))} placeholder="Describe the result students should produce..." required /></label><label>Reference SELECT query <span className="field-type">Required when adding. Leave blank while editing to keep the saved answer.</span><textarea className="reference-area" rows={5} value={challengeForm.referenceQuery} onChange={(event) => setChallengeForm((current) => ({ ...current, referenceQuery: event.target.value }))} spellCheck={false} required={!editingChallenge} /></label><label>Hint<textarea rows={2} value={challengeForm.hint} onChange={(event) => setChallengeForm((current) => ({ ...current, hint: event.target.value }))} placeholder="A nudge in the right direction..." required /></label><div className="challenge-form-actions"><button className="admin-primary compact" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <Check aria-hidden="true" />}{editingChallenge ? 'Save changes' : 'Add challenge'}</button>{editingChallenge && <button className="admin-secondary" type="button" onClick={() => { setEditingChallenge(null); setChallengeForm({ title: '', topic: 'Basic SELECT', difficulty: 'Beginner', prompt: '', referenceQuery: 'SELECT ', hint: '' }) }}>Cancel</button>}</div></form><div className="admin-challenge-list"><h4>Existing challenges <span>{challengeData?.challenges.length ?? 0}</span></h4>{(challengeData?.challenges ?? []).map((challenge) => <button className="admin-challenge-row" key={challenge.id} onClick={() => { setEditingChallenge(challenge.id); setChallengeForm({ title: challenge.title, topic: challenge.topic, difficulty: challenge.difficulty, prompt: challenge.prompt, referenceQuery: '', hint: challenge.hint }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><span><strong>{challenge.title}</strong><small>{challenge.topic} · {challenge.difficulty}</small></span><span>Edit <ChevronRight aria-hidden="true" /></span></button>)}</div></div>}
+          {tab === 'modules' && (
+            <div className="admin-section">
+              <div className="admin-section-heading">
+                <div>
+                  <span className="admin-kicker">STUDENT ACCESS</span>
+                  <h3>Module visibility</h3>
+                  <p>Choose which parts of the course students can open. Changes apply to everyone using the shared link.</p>
+                </div>
+                <span className="admin-pill"><Eye aria-hidden="true" /> Shared settings</span>
+              </div>
+              <div className="admin-module-list">
+                {moduleItems.map(([module, label]) => {
+                  const enabled = moduleSettings?.modules[module] ?? true
+                  return (
+                    <div className="admin-module-row" key={module}>
+                      <div>
+                        <strong>{label}</strong>
+                        <p>{enabled ? 'Students can see and open this module.' : 'Hidden from student navigation and direct access.'}</p>
+                      </div>
+                      <span className="admin-module-toggle">
+                        <span>{enabled ? 'Visible' : 'Hidden'}</span>
+                        <button type="button" className="class-lab-switch" role="switch" aria-label={`${enabled ? 'Hide' : 'Show'} ${label} for students`} aria-checked={enabled} disabled={busy || !moduleSettings} onClick={() => void changeModuleVisibility(module, !enabled)}>
+                          <span />
+                        </button>
+                      </span>
+                    </div>
+                  )
+                })}
+                {!moduleSettings && <p className="admin-module-loading">Loading shared module settings…</p>}
+              </div>
+            </div>
+          )}
         </div>
       </>}
     </section>

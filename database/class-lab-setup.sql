@@ -16,6 +16,7 @@ GRANT SELECT ON TABLE public.courses, public.departments, public.enrollments, pu
 CREATE TABLE IF NOT EXISTS public.class_lab_settings (
   id SMALLINT PRIMARY KEY CHECK (id = 1),
   allow_student_row_changes BOOLEAN NOT NULL DEFAULT FALSE,
+  module_visibility JSONB NOT NULL DEFAULT '{"sqlWorkspace": true, "guidedLessons": true, "challengeArena": true, "classLab": true, "formDesigner": true, "leaderboard": true}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

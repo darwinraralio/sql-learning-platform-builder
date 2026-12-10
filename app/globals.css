@@ -247,6 +247,25 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .admin-tab.active { color: #347862; }
 .admin-tab.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: #4a9a7e; content: ''; }
 .admin-content { flex: 1; overflow: auto; padding: 19px 22px 30px; }
+.admin-module-list { display: flex; flex-direction: column; border: 1px solid #e5ece7; border-radius: 9px; background: #fff; }
+.admin-module-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 16px; border-bottom: 1px solid #edf1ed; }
+.admin-module-row:last-child { border-bottom: 0; }
+.admin-module-row > div { min-width: 0; }
+.admin-module-row strong { color: #344b43; font-size: 12px; }
+.admin-module-row p { margin: 4px 0 0; color: #829087; font-size: 10px; line-height: 1.5; }
+.admin-module-toggle { display: inline-flex; align-items: center; gap: 12px; color: #6f8177; font-size: 10px; white-space: nowrap; }
+.admin-module-loading { padding: 14px; color: #84928a; font-size: 11px; }
+.dark .admin-module-list { border-color: #34423c; background: #1d2825; }
+.dark .admin-module-row { border-color: #34423c; }
+.dark .admin-module-row strong { color: #e3ece7; }
+.dark .admin-module-row p, .dark .admin-module-toggle, .dark .admin-module-loading { color: #9aaba3; }
+.module-unavailable { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #f5f6f4; color: #182b35; text-align: center; }
+.module-unavailable p:first-child { margin: 0; color: #347862; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.module-unavailable h1 { margin: 0; font-size: clamp(25px, 5vw, 36px); font-weight: 650; text-wrap: balance; }
+.module-unavailable p:nth-of-type(2) { max-width: 420px; margin: 0; color: #64746d; font-size: 15px; line-height: 1.5; }
+.module-unavailable a { margin-top: 8px; padding: 10px 16px; border-radius: 7px; background: #347862; color: #fff; font-size: 13px; font-weight: 650; text-decoration: none; }
+.dark .module-unavailable { background: #151d1b; color: #e3ece7; }
+.dark .module-unavailable p:nth-of-type(2) { color: #9aaba3; }
 .admin-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
 .admin-section-heading h3 { margin: 4px 0; color: #2d4341; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 500; }
 .admin-section-heading p { margin: 0; color: #839089; font-size: 10px; line-height: 1.5; }

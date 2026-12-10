@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin-auth'
 import { pool, publicError } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,7 @@ function hasSameOrigin(request: Request) {
 }
 
 export async function GET() {
+  if (!await isModuleEnabled('classLab')) return NextResponse.json({ error: 'Class Lab is currently hidden.' }, { status: 404 })
   try {
     const result = await pool.query(
       'SELECT allow_student_row_changes FROM public.class_lab_settings WHERE id = 1',
@@ -22,6 +24,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  if (!await isModuleEnabled('classLab')) return NextResponse.json({ error: 'Class Lab is currently hidden.' }, { status: 404 })
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: 'This setting can only be changed from the class lab.' }, { status: 403 })
   }

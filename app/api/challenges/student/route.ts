@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { pool } from '@/lib/db'
 import { createStudentSession, getStudent, STUDENT_COOKIE } from '@/lib/challenge-session'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  if (!await isModuleEnabled('challengeArena')) return NextResponse.json({ error: 'Challenge Arena is currently hidden.' }, { status: 404 })
   try {
     const student = await getStudent()
     if (!student) return NextResponse.json({ student: null })
@@ -21,12 +23,14 @@ export async function GET() {
 }
 
 export async function DELETE() {
+  if (!await isModuleEnabled('challengeArena')) return NextResponse.json({ error: 'Challenge Arena is currently hidden.' }, { status: 404 })
   const response = NextResponse.json({ student: null })
   response.cookies.set(STUDENT_COOKIE, '', { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0 })
   return response
 }
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('challengeArena')) return NextResponse.json({ error: 'Challenge Arena is currently hidden.' }, { status: 404 })
   try {
     const body = await request.json()
     const studentCode = typeof body?.studentCode === 'string' ? body.studentCode.trim().toUpperCase() : ''

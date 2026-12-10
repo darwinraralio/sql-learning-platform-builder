@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin-auth'
 import { pool, publicError } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -14,6 +15,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export async function GET() {
+  if (!await isModuleEnabled('formDesigner')) return NextResponse.json({ error: 'Form Designer is currently hidden.' }, { status: 404 })
   try {
     const result = await pool.query(
       'SELECT id, name, definition, updated_at FROM public.form_designer_projects ORDER BY updated_at DESC LIMIT 50',
@@ -25,6 +27,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('formDesigner')) return NextResponse.json({ error: 'Form Designer is currently hidden.' }, { status: 404 })
   const origin = request.headers.get('origin')
   if (!origin || origin !== new URL(request.url).origin) {
     return NextResponse.json({ error: 'This request must come from the form designer.' }, { status: 403 })

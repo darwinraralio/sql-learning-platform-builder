@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { pool, publicError } from '@/lib/db'
 import { runStudentSelect } from '@/lib/sql-security'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,7 @@ function normalize(value: unknown): string {
 }
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('guidedLessons')) return NextResponse.json({ error: 'Guided lessons are currently hidden.' }, { status: 404 })
   let client
   try {
     const body = await request.json()

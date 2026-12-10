@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { pool } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  if (!await isModuleEnabled('guidedLessons')) return NextResponse.json({ challenges: [] })
   try {
     const result = await pool.query(
       `SELECT id, title, topic, difficulty, points, prompt, hint, COALESCE(order_index, sort_order) AS order_index

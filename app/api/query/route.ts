@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { pool, publicError } from '@/lib/db'
 import { runStudentSelect, validateStudentSelect } from '@/lib/sql-security'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('sqlWorkspace')) return NextResponse.json({ error: 'The SQL learning workspace is currently hidden.' }, { status: 404 })
   let client
   try {
     const body = await request.json()

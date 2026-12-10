@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin-auth'
 import { pool, publicError, quoteIdentifier } from '@/lib/db'
 import { ensureClassLabSchema } from '@/lib/class-lab-db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('classLab')) return NextResponse.json({ error: 'Class Lab is currently hidden.' }, { status: 404 })
   const origin = request.headers.get('origin')
   if (!origin || origin !== new URL(request.url).origin) {
     return NextResponse.json({ error: 'This reset request must come from the classroom page.' }, { status: 403 })

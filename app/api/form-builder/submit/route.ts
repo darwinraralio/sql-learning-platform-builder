@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import { pool, publicError, quoteIdentifier } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,6 +30,7 @@ function normalizeIdentifier(value: unknown, label: string) {
 }
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('formDesigner')) return NextResponse.json({ error: 'Form Designer is currently hidden.' }, { status: 404 })
   if (!hasSameOrigin(request)) return NextResponse.json({ error: 'This request must come from the form designer.' }, { status: 403 })
 
   let body: unknown

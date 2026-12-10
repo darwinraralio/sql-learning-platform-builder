@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server'
 import { pool, publicError } from '@/lib/db'
 import { getStudent } from '@/lib/challenge-session'
 import { compareStudentQuery } from '@/lib/challenge-grading'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
+  if (!await isModuleEnabled('challengeArena')) return NextResponse.json({ error: 'Challenge Arena is currently hidden.' }, { status: 404 })
   try {
     const student = await getStudent()
     if (!student) return NextResponse.json({ error: 'Check in before submitting a challenge.' }, { status: 401 })

@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { pool } from '@/lib/db'
+import { isModuleEnabled } from '@/lib/module-visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
+  if (!await isModuleEnabled('leaderboard')) return NextResponse.json({ error: 'Leaderboard is currently hidden.' }, { status: 404 })
   try {
     const params = new URL(request.url).searchParams
     const section = params.get('section')?.trim().slice(0, 50) ?? ''
