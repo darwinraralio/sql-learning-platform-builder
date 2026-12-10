@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import useSWR, { mutate as mutateSWR } from 'swr'
 import {
   BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, Code2, Database, DatabaseZap,
-  GraduationCap, Lightbulb, ListFilter, LoaderCircle, LockKeyhole, Play, Plus, RefreshCw,
+  GraduationCap, LayoutTemplate, Lightbulb, ListFilter, LoaderCircle, LockKeyhole, Play, Plus, RefreshCw,
   Search, ShieldCheck, Sparkles, Table2, TerminalSquare, X,
 } from 'lucide-react'
 
@@ -121,6 +121,7 @@ export function LearningPlatform() {
   <a className="instructor-entry" href="/challenges" aria-label="Open the challenge arena" title="Challenge Arena"><Sparkles aria-hidden="true" /> Challenge Arena</a>
   <a className="instructor-entry" href="/leaderboard" aria-label="Open the class leaderboard" title="Leaderboard"><GraduationCap aria-hidden="true" /> Leaderboard</a>
   <a className="instructor-entry class-lab-entry" href="/class-lab" aria-label="Open the shared class lab" title="Class lab"><Table2 aria-hidden="true" /> Class lab</a>
+          <a className="instructor-entry" href="/form-builder" aria-label="Open the visual form designer" title="Visual form designer"><LayoutTemplate aria-hidden="true" /> Form designer</a>
           <button className="instructor-entry" onClick={() => setShowAdmin(true)}><LockKeyhole aria-hidden="true" /> Instructor mode</button>
           <span className="student-avatar" aria-label="Student profile">S</span>
         </div>
