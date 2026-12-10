@@ -26,8 +26,8 @@ import {
   X,
 } from 'lucide-react'
 
-type FieldType = 'text' | 'email' | 'password' | 'number' | 'textarea' | 'heading'
-type FormField = { id: string; type: FieldType; label: string; placeholder: string; required: boolean; column: string }
+type FieldType = 'text' | 'email' | 'password' | 'number' | 'textarea' | 'heading' | 'list' | 'action'
+type FormField = { id: string; type: FieldType; label: string; placeholder: string; required: boolean; column: string; sql?: string }
 type FormDefinition = { id: string; name: string; mode: 'data' | 'login'; table: string; fields: FormField[] }
 type Column = { name: string; type: string; nullable: boolean; hasDefault: boolean; primaryKey: boolean }
 type Table = { name: string; columns: Column[] }
@@ -47,13 +47,15 @@ const palette: Array<{ type: FieldType; label: string; icon: typeof Type }> = [
   { type: 'number', label: 'Number input', icon: Code2 },
   { type: 'textarea', label: 'Text area', icon: PanelLeft },
   { type: 'heading', label: 'Section heading', icon: LayoutTemplate },
+  { type: 'list', label: 'List view', icon: Database },
+  { type: 'action', label: 'SQL action button', icon: Code2 },
 ]
 
 function makeField(type: FieldType): FormField {
   const labels: Record<FieldType, string> = {
-    text: 'Text field', email: 'Email address', password: 'Password', number: 'Number', textarea: 'Notes', heading: 'Section title',
+    text: 'Text field', email: 'Email address', password: 'Password', number: 'Number', textarea: 'Notes', heading: 'Section title', list: 'Users list', action: 'Run SQL',
   }
-  return { id: crypto.randomUUID(), type, label: labels[type], placeholder: type === 'password' ? 'Enter password' : `Enter ${labels[type].toLowerCase()}`, required: type !== 'heading', column: '' }
+  return { id: crypto.randomUUID(), type, label: labels[type], placeholder: type === 'password' ? 'Enter password' : `Enter ${labels[type].toLowerCase()}`, required: type !== 'heading' && type !== 'list' && type !== 'action', column: '', sql: '' }
 }
 
 function initialForm(): FormDefinition {
@@ -84,6 +86,7 @@ export function FormBuilder() {
   const [password, setPassword] = useState('')
   const [authenticated, setAuthenticated] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [queryResult, setQueryResult] = useState<{ columns: string[]; rows: Record<string, unknown>[] }>({ columns: [], rows: [] })
 
   useEffect(() => {
     setForm((current) => current.id === 'draft-form' ? { ...current, id: crypto.randomUUID() } : current)
@@ -94,7 +97,7 @@ export function FormBuilder() {
   const activeField = form.fields.find((field) => field.id === selectedId) ?? null
   const activeTable = schema?.tables.find((table) => table.name === form.table)
   const bindableColumns = useMemo(() => activeTable?.columns.filter((column) => !column.primaryKey && !column.hasDefault) ?? [], [activeTable])
-  const mappedFields = form.fields.filter((field) => field.type !== 'heading' && field.column)
+  const mappedFields = form.fields.filter((field) => !['heading', 'list', 'action'].includes(field.type) && field.column)
   const canSubmit = form.mode === 'data' && Boolean(form.table) && mappedFields.length > 0
 
   function updateForm(patch: Partial<FormDefinition>) {
@@ -168,6 +171,33 @@ export function FormBuilder() {
     }
   }
 
+  async function runSql(sql: string) {
+    if (!sql.trim()) {
+      setNotice('Add one SQL statement to this control before running it.')
+      return
+    }
+    setSubmitting(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/class-lab/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'SQL statement could not be run.')
+      if (Array.isArray(result.columns)) setQueryResult({ columns: result.columns, rows: result.rows ?? [] })
+      else if (form.table && form.fields.some((field) => field.type === 'list')) {
+        const listControl = form.fields.find((field) => field.type === 'list')
+        const refreshSql = listControl?.sql?.trim() || `SELECT * FROM ${form.table}`
+        const listResponse = await fetch('/api/class-lab/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql: refreshSql }) })
+        const listResult = await listResponse.json()
+        if (listResponse.ok && Array.isArray(listResult.columns)) setQueryResult({ columns: listResult.columns, rows: listResult.rows ?? [] })
+      }
+      setNotice(result.message ?? 'SQL statement completed.')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'SQL statement could not be run.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function submitForm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSubmit || submitting) return
@@ -178,6 +208,11 @@ export function FormBuilder() {
       const response = await fetch('/api/form-builder/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table: form.table, values: fields }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? 'The record could not be added.')
+      if (form.fields.some((field) => field.type === 'list') && form.table) {
+        const listResponse = await fetch('/api/class-lab/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql: `SELECT * FROM ${form.table}` }) })
+        const listResult = await listResponse.json()
+        if (listResponse.ok && Array.isArray(listResult.columns)) setQueryResult({ columns: listResult.columns, rows: listResult.rows ?? [] })
+      }
       setNotice(result.message ?? 'Record added to the selected table.')
       setValues({})
     } catch (error) {
@@ -244,7 +279,7 @@ export function FormBuilder() {
               <form className="fb-form-fields" onSubmit={(event) => void submitForm(event)} onDragOver={(event) => event.preventDefault()}>
                 {form.fields.map((field) => <div key={field.id} data-field-id={field.id} draggable={!preview} onDragStart={() => setDraggingId(field.id)} onDragEnd={() => setDraggingId(null)} className={`fb-field${selectedId === field.id && !preview ? ' is-selected' : ''}${field.type === 'heading' ? ' is-heading' : ''}`} onClick={() => !preview && setSelectedId(field.id)}>
                   {!preview && <span className="fb-field-grip" aria-hidden="true"><GripVertical /></span>}
-                  {field.type === 'heading' ? <h2>{field.label}</h2> : <label htmlFor={`control-${field.id}`}><span className="fb-label-copy">{field.label}{field.required && <span className="fb-required">*</span>}</span>{!preview && field.column && <small className="fb-bound-label">{field.column}</small>}{field.type === 'textarea' ? <textarea id={`control-${field.id}`} placeholder={field.placeholder} required={preview && field.required} value={values[field.id] ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.value }))} disabled={!preview} /> : <input id={`control-${field.id}`} type={field.type} placeholder={field.placeholder} required={preview && field.required} value={values[field.id] ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.value }))} disabled={!preview} />}</label>}
+                  {field.type === 'heading' ? <h2>{field.label}</h2> : field.type === 'action' ? <button className="fb-submit" type="button" disabled={!preview || submitting} onClick={(event) => { event.stopPropagation(); void runSql(field.sql ?? '') }}>{field.label}</button> : field.type === 'list' ? <section className="fb-record-list" aria-label={field.label}><div className="fb-record-list-head"><strong>{field.label}</strong><button className="fb-button fb-button-quiet" type="button" disabled={!preview || submitting || (!field.sql?.trim() && (!form.table || form.mode !== 'data'))} onClick={(event) => { event.stopPropagation(); void runSql(field.sql?.trim() || `SELECT * FROM ${form.table}`) }}><Database aria-hidden="true" />Refresh list</button></div>{preview && queryResult.columns.length > 0 ? <div className="fb-record-scroll"><table><thead><tr>{queryResult.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{queryResult.rows.map((row, index) => <tr key={index}>{queryResult.columns.map((column) => <td key={column}>{String(row[column] ?? '—')}</td>)}</tr>)}</tbody></table></div> : <p>{preview ? 'Press Refresh list to load records.' : 'Choose a table, then preview and refresh to display its records.'}</p>}</section> : <label htmlFor={`control-${field.id}`}><span className="fb-label-copy">{field.label}{field.required && <span className="fb-required">*</span>}</span>{!preview && field.column && <small className="fb-bound-label">{field.column}</small>}{field.type === 'textarea' ? <textarea id={`control-${field.id}`} placeholder={field.placeholder} required={preview && field.required} value={values[field.id] ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.value }))} disabled={!preview} /> : <input id={`control-${field.id}`} type={field.type} placeholder={field.placeholder} required={preview && field.required} value={values[field.id] ?? ''} onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.value }))} disabled={!preview} />}</label>}
                   {!preview && <div className="fb-field-actions"><button type="button" aria-label={`Move ${field.label} up`} onClick={(event) => { event.stopPropagation(); moveField(field.id, -1) }}><ArrowUp aria-hidden="true" /></button><button type="button" aria-label={`Move ${field.label} down`} onClick={(event) => { event.stopPropagation(); moveField(field.id, 1) }}><ArrowDown aria-hidden="true" /></button><button type="button" aria-label={`Delete ${field.label}`} onClick={(event) => { event.stopPropagation(); setForm((current) => ({ ...current, fields: current.fields.filter((item) => item.id !== field.id) })); if (selectedId === field.id) setSelectedId(null) }}><Trash2 aria-hidden="true" /></button></div>}
                 </div>)}
                 {!form.fields.length && !preview && <div className="fb-empty-canvas"><span><Plus aria-hidden="true" /></span><strong>Drop controls here</strong><p>Choose a field from the toolbox to start building.</p></div>}
@@ -260,8 +295,9 @@ export function FormBuilder() {
           <div className="fb-inspector-tabs"><span className="is-active">PROPERTIES</span><span>DATA</span></div>
           {activeField && !preview ? <div className="fb-inspector-content"><div className="fb-inspector-title"><div><span>SELECTED CONTROL</span><h2>{activeField.type === 'heading' ? 'Section heading' : palette.find((item) => item.type === activeField.type)?.label}</h2></div><button type="button" aria-label="Deselect control" onClick={() => setSelectedId(null)}><X aria-hidden="true" /></button></div>
             <label className="fb-property">Label<input value={activeField.label} maxLength={80} onChange={(event) => updateField(activeField.id, { label: event.target.value })} /></label>
-            {activeField.type !== 'heading' && <><label className="fb-property">Placeholder<input value={activeField.placeholder} maxLength={100} onChange={(event) => updateField(activeField.id, { placeholder: event.target.value })} /></label><label className="fb-property">Database column<select value={activeField.column} onChange={(event) => updateField(activeField.id, { column: event.target.value })}><option value="">Not connected</option>{bindableColumns.map((column) => <option key={column.name} value={column.name}>{column.name} · {column.type}</option>)}</select></label><label className="fb-check-property"><input type="checkbox" checked={activeField.required} onChange={(event) => updateField(activeField.id, { required: event.target.checked })} />Required field</label></>}
-            <div className="fb-property-help"><ShieldCheck aria-hidden="true" /><span>Only columns from the selected class_lab table are writable. Values are validated server-side.</span></div>
+            {!['heading', 'list', 'action'].includes(activeField.type) && <><label className="fb-property">Placeholder<input value={activeField.placeholder} maxLength={100} onChange={(event) => updateField(activeField.id, { placeholder: event.target.value })} /></label><label className="fb-property">Database column<select value={activeField.column} onChange={(event) => updateField(activeField.id, { column: event.target.value })}><option value="">Not connected</option>{bindableColumns.map((column) => <option key={column.name} value={column.name}>{column.name} · {column.type}</option>)}</select></label><label className="fb-check-property"><input type="checkbox" checked={activeField.required} onChange={(event) => updateField(activeField.id, { required: event.target.checked })} />Required field</label></>}
+            {(activeField.type === 'list' || activeField.type === 'action') && <><label className="fb-property">SQL statement<textarea className="fb-sql-editor" aria-label="SQL statement for this control" value={activeField.sql ?? ''} maxLength={10_000} placeholder={activeField.type === 'list' ? `SELECT * FROM ${form.table || 'your_table'}` : 'SELECT * FROM your_table'} onChange={(event) => updateField(activeField.id, { sql: event.target.value })} spellCheck={false} /></label><p className="fb-sql-hint">One statement at a time. The classroom SQL lab restricts queries to the isolated class_lab schema.</p></>}
+            <div className="fb-property-help"><ShieldCheck aria-hidden="true" /><span>SQL runs through the classroom query validator. Database writes remain subject to instructor permissions.</span></div>
           </div> : <div className="fb-inspector-content"><div className="fb-inspector-title"><div><span>FORM SETTINGS</span><h2>Data connection</h2></div><Database aria-hidden="true" /></div>
             <label className="fb-property">Form type<select value={form.mode} onChange={(event) => { const mode = event.target.value as FormDefinition['mode']; updateForm({ mode, table: '' }); setNotice(mode === 'login' ? 'Login is a visual preview only; authentication is not enabled.' : '') }}><option value="data">Database form</option><option value="login">Login preview</option></select></label>
             <label className="fb-property">Target table<select value={form.table} disabled={form.mode === 'login' || isLoading || !!schemaError} onChange={(event) => chooseTable(event.target.value)}><option value="">{isLoading ? 'Loading tables…' : schemaError ? 'Schema unavailable' : 'Choose a class_lab table'}</option>{schema?.tables.map((table) => <option key={table.name} value={table.name}>{table.name}</option>)}</select></label>

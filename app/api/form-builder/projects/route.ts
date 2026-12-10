@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 const idPattern = /^[a-zA-Z0-9_-]{8,80}$/
 const namePattern = /^[a-z_][a-z0-9_]{0,62}$/i
-const supportedTypes = new Set(['text', 'email', 'password', 'number', 'textarea', 'heading'])
+const supportedTypes = new Set(['text', 'email', 'password', 'number', 'textarea', 'heading', 'list', 'action'])
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     if (!isObject(field) || typeof field.id !== 'string' || field.id.length > 80 || typeof field.type !== 'string' || !supportedTypes.has(field.type)) {
       return NextResponse.json({ error: 'A form control is invalid.' }, { status: 400 })
     }
-    if (typeof field.label !== 'string' || field.label.length > 80 || typeof field.placeholder !== 'string' || field.placeholder.length > 100 || typeof field.required !== 'boolean' || typeof field.column !== 'string') {
+    if (typeof field.label !== 'string' || field.label.length > 80 || typeof field.placeholder !== 'string' || field.placeholder.length > 100 || typeof field.required !== 'boolean' || typeof field.column !== 'string' || (field.sql !== undefined && (typeof field.sql !== 'string' || field.sql.length > 10_000))) {
       return NextResponse.json({ error: 'A form control has invalid properties.' }, { status: 400 })
     }
     if (field.column && !namePattern.test(field.column)) {

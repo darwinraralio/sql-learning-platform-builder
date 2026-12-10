@@ -1011,7 +1011,17 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .fb-inspector-title button { width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid var(--fb-line); border-radius: 6px; background: var(--fb-paper); }
 .fb-property { display: flex; flex-direction: column; gap: 7px; color: var(--fb-ink); font-size: 9px; font-weight: 650; }
 .fb-property input, .fb-property select, .fb-auth-card input { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--fb-line); border-radius: 6px; outline: 0; background: var(--fb-paper); color: var(--fb-ink); font-size: 10px; }
-.fb-property input:focus, .fb-property select:focus, .fb-auth-card input:focus { border-color: var(--fb-accent); }
+.fb-property input:focus, .fb-property select:focus, .fb-property textarea:focus, .fb-auth-card input:focus { border-color: var(--fb-accent); }
+.fb-property .fb-sql-editor { width: 100%; min-height: 150px; padding: 9px; border: 1px solid var(--fb-line); border-radius: 6px; outline: 0; background: #172423; color: #e5efec; font-family: var(--font-mono); font-size: 10px; line-height: 1.6; resize: vertical; }
+.fb-sql-hint { margin: -8px 0 0; color: var(--fb-muted); font-size: 9px; line-height: 1.5; }
+.fb-record-list { overflow: hidden; border: 1px solid var(--fb-line); border-radius: 7px; }
+.fb-record-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-bottom: 1px solid var(--fb-line); }
+.fb-record-list-head strong { color: var(--fb-ink); font-size: 10px; }
+.fb-record-list > p { margin: 0; padding: 14px 10px; color: var(--fb-muted); font-size: 9px; }
+.fb-record-scroll { max-width: 100%; overflow: auto; }
+.fb-record-scroll table { min-width: 100%; border-collapse: collapse; font-size: 9px; white-space: nowrap; }
+.fb-record-scroll th, .fb-record-scroll td { max-width: 170px; overflow: hidden; padding: 7px 9px; border-bottom: 1px solid var(--fb-line); text-align: left; text-overflow: ellipsis; }
+.fb-record-scroll th { background: #f7f9f8; color: var(--fb-muted); font-size: 8px; }
 .fb-property select:disabled { color: var(--fb-muted); }
 .fb-check-property { display: flex; align-items: center; gap: 8px; color: var(--fb-ink); font-size: 10px; }
 .fb-check-property input { accent-color: var(--fb-accent); }

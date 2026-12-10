@@ -27,7 +27,22 @@ type SelectStatement = {
   sql: string
 }
 
-export type ClassLabStatement = CreateStatement | InsertStatement | SelectStatement
+type UpdateStatement = {
+  action: 'update'
+  table: string
+  assignments: Array<{ column: string; value: string | boolean | null }>
+  whereColumn: string
+  whereValue: string | boolean | null
+}
+
+type DeleteStatement = {
+  action: 'delete'
+  table: string
+  whereColumn: string
+  whereValue: string | boolean | null
+}
+
+export type ClassLabStatement = CreateStatement | InsertStatement | SelectStatement | UpdateStatement | DeleteStatement
 export type ClassLabInsertValue = SqlValue
 
 const identifierPattern = /^[a-z_][a-z0-9_]{0,62}$/i
@@ -412,10 +427,49 @@ function compileInsert(sql: string): InsertStatement {
   }
 }
 
+function readMutationLiteral(source: string) {
+  const parsed = readLiteral(source, false)
+  if (parsed.remainder.trim()) invalid('Use a literal value in UPDATE and DELETE statements.')
+  if (parsed.value && typeof parsed.value === 'object') invalid('DEFAULT cannot be used in UPDATE or DELETE statements.')
+  return parsed.value as string | boolean | null
+}
+
+function parseWhere(source: string) {
+  const match = source.match(/^([a-z_][a-z0-9_]{0,62})\s*=\s*([\s\S]+)$/i)
+  if (!match) invalid('UPDATE and DELETE need one equality condition on a primary-key column.')
+  const whereValue = readMutationLiteral(match[2])
+  if (whereValue === null) invalid('Primary-key comparisons cannot use NULL.')
+  return { whereColumn: normalizeClassLabTableName(match[1]), whereValue }
+}
+
+function compileUpdate(sql: string): UpdateStatement {
+  const match = sql.match(/^UPDATE\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)\s+SET\s+([\s\S]+?)\s+WHERE\s+([\s\S]+)$/i)
+  if (!match) invalid('Use UPDATE table SET column = value WHERE primary_key = value.')
+  const table = normalizeTarget(match[1])
+  const assignments = splitTopLevel(match[2]).map((part) => {
+    const assignment = part.match(/^([a-z_][a-z0-9_]{0,62})\s*=\s*([\s\S]+)$/i)
+    if (!assignment) invalid('Each UPDATE assignment must set one column to a literal value.')
+    return { column: normalizeClassLabTableName(assignment[1]), value: readMutationLiteral(assignment[2]) }
+  })
+  if (!assignments.length || assignments.length > 40 || new Set(assignments.map(({ column }) => column)).size !== assignments.length) {
+    invalid('UPDATE must set between one and 40 unique columns.')
+  }
+  if (assignments.some(({ column }) => column === 'group_label')) invalid('group_label is managed by the lab.')
+  return { action: 'update', table, assignments, ...parseWhere(match[3]) }
+}
+
+function compileDelete(sql: string): DeleteStatement {
+  const match = sql.match(/^DELETE\s+FROM\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)\s+WHERE\s+([\s\S]+)$/i)
+  if (!match) invalid('Use DELETE FROM table WHERE primary_key = value.')
+  return { action: 'delete', table: normalizeTarget(match[1]), ...parseWhere(match[2]) }
+}
+
 export function parseClassLabStatement(input: unknown): ClassLabStatement {
   const sql = validateEnvelope(input)
   if (/^CREATE\b/i.test(sql)) return compileCreate(sql)
   if (/^INSERT\b/i.test(sql)) return compileInsert(sql)
+  if (/^UPDATE\b/i.test(sql)) return compileUpdate(sql)
+  if (/^DELETE\b/i.test(sql)) return compileDelete(sql)
   if (/^(?:SELECT|WITH)\b/i.test(sql)) {
     const query = validateStudentSelect(sql)
     const scan = query.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"/g, '""')
@@ -424,5 +478,5 @@ export function parseClassLabStatement(input: unknown): ClassLabStatement {
     }
     return { action: 'select', sql: query }
   }
-  invalid('The classroom editor supports CREATE TABLE, INSERT INTO, and read-only SELECT statements only.')
+  invalid('The classroom editor supports CREATE TABLE, INSERT, SELECT, and primary-key UPDATE or DELETE statements only.')
 }
