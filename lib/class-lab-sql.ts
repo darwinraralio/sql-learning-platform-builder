@@ -36,12 +36,9 @@ type UpdateStatement = {
   whereValue: string | boolean | null
 }
 
-type DeleteStatement = {
-  action: 'delete'
-  table: string
-  whereColumn: string
-  whereValue: string | boolean | null
-}
+type DeleteStatement =
+  | { action: 'delete'; table: string; unfiltered: true }
+  | { action: 'delete'; table: string; unfiltered: false; whereColumn: string; whereValue: string | boolean }
 
 export type ClassLabStatement = CreateStatement | InsertStatement | SelectStatement | UpdateStatement | DeleteStatement
 export type ClassLabInsertValue = SqlValue
@@ -345,26 +342,22 @@ function compileCreate(sql: string): CreateStatement {
   }
 }
 
-function parseValuesRows(source: string) {
+function parseValuesRows(source: string, params: Array<string | boolean | null> = []) {
   const rows: SqlValue[][] = []
   let offset = 0
 
   while (offset < source.length) {
     while (/\s/.test(source[offset] ?? '')) offset += 1
-    if (source[offset] !== '(') invalid('INSERT values must use parenthesized literal rows.')
+    if (source[offset] !== '(') invalid('INSERT values must use parenthesized rows.')
     const group = readParenthesized(source, offset)
-    const values = splitTopLevel(group.body).map((entry) => {
-      const parsed = readLiteral(entry, true)
-      if (parsed.remainder.trim()) invalid('INSERT values can contain literals only, not expressions.')
-      return parsed.value
-    })
+    const values = splitTopLevel(group.body).map((entry) => readInsertValue(entry, params))
     if (values.length < 1 || values.length > 40) invalid('Each INSERT row must contain between 1 and 40 values.')
     rows.push(values)
     offset = group.end
 
     while (/\s/.test(source[offset] ?? '')) offset += 1
     if (offset >= source.length) break
-    if (source[offset] !== ',') invalid('INSERT can contain literal VALUES rows only.')
+    if (source[offset] !== ',') invalid('INSERT can contain VALUES rows only.')
     offset += 1
   }
 
@@ -374,9 +367,21 @@ function parseValuesRows(source: string) {
   return rows
 }
 
-function compileInsert(sql: string): InsertStatement {
+function readInsertValue(source: string, params: Array<string | boolean | null>): SqlValue {
+  const parameter = source.trim().match(/^\$(\d+)$/)
+  if (parameter) {
+    const index = Number(parameter[1]) - 1
+    if (index < 0 || index >= params.length) invalid('A SQL parameter is missing for this control reference.')
+    return params[index]
+  }
+  const parsed = readLiteral(source, true)
+  if (parsed.remainder.trim()) invalid('INSERT values can contain literals or control parameters only.')
+  return parsed.value
+}
+
+function compileInsert(sql: string, params: Array<string | boolean | null> = []): InsertStatement {
   const match = sql.match(/^INSERT\s+INTO\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)([\s\S]*)$/i)
-  if (!match) invalid('Use INSERT INTO a table inside class_lab with literal VALUES.')
+  if (!match) invalid('Use INSERT INTO a table inside class_lab with VALUES.')
   const table = normalizeTarget(match[1])
   let remainder = match[2].trim()
   let columns: string[] = []
@@ -402,8 +407,8 @@ function compileInsert(sql: string): InsertStatement {
   }
 
   const valuesMatch = remainder.match(/^VALUES\b([\s\S]*)$/i)
-  if (!valuesMatch) invalid('Use INSERT INTO ... VALUES with quoted text, numbers, NULL, TRUE, FALSE, or DEFAULT.')
-  const rows = parseValuesRows(valuesMatch[1].trim())
+  if (!valuesMatch) invalid('Use INSERT INTO ... VALUES with quoted text, numbers, NULL, TRUE, FALSE, DEFAULT, or control parameters.')
+  const rows = parseValuesRows(valuesMatch[1].trim(), params)
   if (columns.length && rows.some((row) => row.length !== columns.length)) {
     invalid('The number of INSERT values must match the column list.')
   }
@@ -465,22 +470,27 @@ function compileUpdate(sql: string, params: Array<string | boolean | null> = [])
   return { action: 'update', table, assignments, ...parseWhere(match[3], params) }
 }
 
-function compileDelete(sql: string): DeleteStatement {
-  const match = sql.match(/^DELETE\s+FROM\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)\s+WHERE\s+([\s\S]+)$/i)
+function compileDelete(sql: string, params: Array<string | boolean | null> = [], allowUnfilteredDelete = false): DeleteStatement {
+  const match = sql.match(/^DELETE\s+FROM\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)(?:\s+WHERE\s+([\s\S]+))?$/i)
   if (!match) invalid('Use DELETE FROM table WHERE primary_key = value.')
-  return { action: 'delete', table: normalizeTarget(match[1]), ...parseWhere(match[2]) }
+  if (!match[2]) {
+    if (!allowUnfilteredDelete) invalid('DELETE must include a WHERE clause. Confirm an unfiltered DELETE explicitly to remove every row.')
+    return { action: 'delete', table: normalizeTarget(match[1]), unfiltered: true }
+  }
+  return { action: 'delete', table: normalizeTarget(match[1]), ...parseWhere(match[2], params), unfiltered: false }
 }
 
-export function parseClassLabStatement(input: unknown, suppliedParams: unknown = []): ClassLabStatement {
+export function parseClassLabStatement(input: unknown, suppliedParams: unknown = [], options: { allowUnfilteredDelete?: boolean } = {}): ClassLabStatement {
+
   if (!Array.isArray(suppliedParams) || suppliedParams.length > 100 || suppliedParams.some((value) => !['string', 'boolean'].includes(typeof value) && value !== null || typeof value === 'string' && value.length > 10_000)) {
     invalid('SQL parameters must be a list of at most 100 strings, booleans, or null values.')
   }
   const params = suppliedParams as Array<string | boolean | null>
   const sql = validateEnvelope(input)
   if (/^CREATE\b/i.test(sql)) return compileCreate(sql)
-  if (/^INSERT\b/i.test(sql)) return compileInsert(sql)
+  if (/^INSERT\b/i.test(sql)) return compileInsert(sql, params)
   if (/^UPDATE\b/i.test(sql)) return compileUpdate(sql, params)
-  if (/^DELETE\b/i.test(sql)) return compileDelete(sql)
+  if (/^DELETE\b/i.test(sql)) return compileDelete(sql, params, options.allowUnfilteredDelete === true)
   if (/^(?:SELECT|WITH)\b/i.test(sql)) {
     const query = validateStudentSelect(sql)
     const scan = query.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"/g, '""')

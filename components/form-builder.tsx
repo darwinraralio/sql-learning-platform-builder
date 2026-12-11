@@ -226,6 +226,10 @@ return chunk.replace(/(?<!:):([a-zA-Z0-9][a-zA-Z0-9_-]*)|\b([a-zA-Z0-9][a-zA-Z0-
   }
 
   async function runSql(source: string, currentValues = values, suppliedParams?: Array<string | boolean | null>) {
+    if (!preview) {
+      setNotice('SQL actions run only in Preview mode.')
+      return
+    }
     if (!source.trim()) {
       setNotice('Add one SQL statement to this control before running it.')
       return
@@ -236,7 +240,13 @@ return chunk.replace(/(?<!:):([a-zA-Z0-9][a-zA-Z0-9_-]*)|\b([a-zA-Z0-9][a-zA-Z0-
       const { sql, params: referenceParams } = bindControlReferences(source, currentValues)
       if (suppliedParams && referenceParams.length) throw new Error('Use SQL control references or an explicit parameter list, not both.')
       const params = suppliedParams ?? referenceParams
-      const response = await fetch('/api/class-lab/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params }) })
+      const allowUnfilteredDelete = /^DELETE\s+FROM\s+[a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?\s*$/i.test(sql.trim())
+        && window.confirm('This DELETE has no WHERE clause and will remove every row in the selected class_lab table. Continue?')
+      if (/^DELETE\b/i.test(sql.trim()) && !/\bWHERE\b/i.test(sql) && !allowUnfilteredDelete) {
+        setNotice('Unfiltered DELETE cancelled. Add a WHERE clause or confirm the full-table deletion.')
+        return
+      }
+      const response = await fetch('/api/class-lab/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params, allowUnfilteredDelete }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? 'SQL statement could not be run.')
       if (Array.isArray(result.columns)) setQueryResult({ columns: result.columns, rows: result.rows ?? [] })
@@ -327,9 +337,9 @@ return chunk.replace(/(?<!:):([a-zA-Z0-9][a-zA-Z0-9_-]*)|\b([a-zA-Z0-9][a-zA-Z0-
           if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1 && typeof (value as { control?: unknown }).control === 'string') return getValue((value as { control: string }).control)
           throw new Error()
         })
-        if (!/^(?:SELECT|UPDATE)\b/i.test(sql)) throw new Error()
-        if (eventName === 'onChange' && /^UPDATE\b/i.test(sql)) {
-          setNotice('Use onClick or onBlur for UPDATE handlers so edits are not repeated for each keystroke.')
+        if (!/^(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(sql)) throw new Error()
+        if (eventName === 'onChange' && /^(?:INSERT|UPDATE|DELETE)\b/i.test(sql)) {
+          setNotice('Use onClick or onBlur for INSERT, UPDATE, and DELETE handlers so writes are not repeated for each keystroke.')
           return
         }
         await context.runSql(sql, params)
@@ -338,12 +348,12 @@ return chunk.replace(/(?<!:):([a-zA-Z0-9][a-zA-Z0-9_-]*)|\b([a-zA-Z0-9][a-zA-Z0-
       }
       return
     }
-    if (!/^(?:SELECT|UPDATE)\b/i.test(handler)) {
-      setNotice('Use one validated SELECT or UPDATE, runSql(...), refreshList(), or setValue(). JavaScript is not evaluated.')
+    if (!/^(?:SELECT|INSERT|UPDATE|DELETE)\b/i.test(handler)) {
+      setNotice('Use one validated SELECT, INSERT, UPDATE, or DELETE, runSql(...), refreshList(), or setValue(). JavaScript is not evaluated.')
       return
     }
-    if (eventName === 'onChange' && /^UPDATE\b/i.test(handler)) {
-      setNotice('Use onClick or onBlur for UPDATE handlers so edits are not repeated for each keystroke.')
+    if (eventName === 'onChange' && /^(?:INSERT|UPDATE|DELETE)\b/i.test(handler)) {
+      setNotice('Use onClick or onBlur for INSERT, UPDATE, and DELETE handlers so writes are not repeated for each keystroke.')
       return
     }
     await context.runSql(handler)

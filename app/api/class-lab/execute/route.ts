@@ -158,11 +158,16 @@ async function executeMutation(client: PoolClient, statement: Extract<ReturnType
   if (!metadata.rows.length) throw new RequestProblem('That class_lab table was not found. Check the table name.', 404)
   const primaryKeys = metadata.rows.filter((row) => row.primary_key === true).map((row) => String(row.column_name))
   const writableColumns = new Set(metadata.rows.map((row) => String(row.column_name)))
-  if (primaryKeys.length !== 1 || primaryKeys[0] !== statement.whereColumn) {
-    throw new RequestProblem('For safety, UPDATE and DELETE must target a table with one primary key and match that key in the WHERE clause.', 400)
+  if (!(statement.action === 'delete' && statement.unfiltered) && (primaryKeys.length !== 1 || primaryKeys[0] !== statement.whereColumn)) {
+    throw new RequestProblem('For safety, UPDATE and filtered DELETE must target a table with one primary key and match that key in the WHERE clause.', 400)
   }
 
   const tableSql = `class_lab.${quoteIdentifier(statement.table)}`
+  if (statement.action === 'delete' && statement.unfiltered) {
+    await client.query(`LOCK TABLE ${tableSql} IN EXCLUSIVE MODE`)
+    const result = await client.query(`DELETE FROM ${tableSql}`)
+    return { message: `Deleted ${result.rowCount ?? 0} rows from ${statement.table}.`, rowCount: result.rowCount ?? 0 }
+  }
   const keyParameter = statement.action === 'update' ? statement.assignments.length + 1 : 1
   if (statement.action === 'update') {
     if (statement.assignments.some(({ column }) => !writableColumns.has(column) || column === statement.whereColumn || column === 'group_label')) {
@@ -200,7 +205,7 @@ export async function POST(request: Request) {
   const contentLength = Number(request.headers.get('content-length') ?? 0)
   if (contentLength > 16_384) return NextResponse.json({ error: 'SQL requests must be smaller than 16 KB.' }, { status: 413 })
 
-  let body: { sql?: unknown; label?: unknown; params?: unknown }
+  let body: { sql?: unknown; label?: unknown; params?: unknown; allowUnfilteredDelete?: unknown }
   try {
     const rawBody = await request.text()
     if (rawBody.length > 16_384) return NextResponse.json({ error: 'SQL requests must be smaller than 16 KB.' }, { status: 413 })
@@ -208,14 +213,14 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return NextResponse.json({ error: 'Send a JSON object with a SQL statement.' }, { status: 400 })
     }
-    body = parsed as { sql?: unknown; label?: unknown; params?: unknown }
+    body = parsed as { sql?: unknown; label?: unknown; params?: unknown; allowUnfilteredDelete?: unknown }
   } catch {
     return NextResponse.json({ error: 'Send a valid JSON request.' }, { status: 400 })
   }
 
   let statement
   try {
-    statement = parseClassLabStatement(body?.sql, body?.params)
+    statement = parseClassLabStatement(body?.sql, body?.params, { allowUnfilteredDelete: body?.allowUnfilteredDelete === true })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Check the SQL statement and try again.' }, { status: 400 })
   }
@@ -232,7 +237,7 @@ export async function POST(request: Request) {
   try {
     await ensureClassLabSchema()
     client = await pool.connect()
-    const isMutation = statement.action === 'update' || statement.action === 'delete'
+    const isMutation = statement.action === 'insert' || statement.action === 'update' || statement.action === 'delete'
     if (isMutation) {
       await client.query('BEGIN')
       transactionOpen = true
