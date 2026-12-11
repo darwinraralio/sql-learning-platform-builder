@@ -184,8 +184,8 @@ async function executeMutation(client: PoolClient, statement: Extract<ReturnType
   return { message: `Deleted ${result.rowCount ?? 0} row from ${statement.table}.`, rowCount: result.rowCount ?? 0 }
 }
 
-async function executeSelect(client: PoolClient, sql: string) {
-  const result = await client.query(`SELECT * FROM (${sql}) AS _class_lab_result LIMIT 201`)
+async function executeSelect(client: PoolClient, sql: string, params: Array<string | boolean | null> = []) {
+  const result = await client.query(`SELECT * FROM (${sql}) AS _class_lab_result LIMIT 201`, params)
   const rows = result.rows.slice(0, 200)
   return {
     message: `Query completed with ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`,
@@ -200,7 +200,7 @@ export async function POST(request: Request) {
   const contentLength = Number(request.headers.get('content-length') ?? 0)
   if (contentLength > 16_384) return NextResponse.json({ error: 'SQL requests must be smaller than 16 KB.' }, { status: 413 })
 
-  let body: { sql?: unknown; label?: unknown }
+  let body: { sql?: unknown; label?: unknown; params?: unknown }
   try {
     const rawBody = await request.text()
     if (rawBody.length > 16_384) return NextResponse.json({ error: 'SQL requests must be smaller than 16 KB.' }, { status: 413 })
@@ -208,14 +208,14 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return NextResponse.json({ error: 'Send a JSON object with a SQL statement.' }, { status: 400 })
     }
-    body = parsed as { sql?: unknown; label?: unknown }
+    body = parsed as { sql?: unknown; label?: unknown; params?: unknown }
   } catch {
     return NextResponse.json({ error: 'Send a valid JSON request.' }, { status: 400 })
   }
 
   let statement
   try {
-    statement = parseClassLabStatement(body?.sql)
+    statement = parseClassLabStatement(body?.sql, body?.params)
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Check the SQL statement and try again.' }, { status: 400 })
   }
@@ -255,7 +255,7 @@ export async function POST(request: Request) {
     } else if (statement.action === 'update' || statement.action === 'delete') {
       result = await executeMutation(client, statement)
     } else {
-      result = await executeSelect(client, statement.sql)
+      result = await executeSelect(client, statement.sql, statement.params)
     }
 
     await client.query('COMMIT')

@@ -25,6 +25,7 @@ type InsertStatement = {
 type SelectStatement = {
   action: 'select'
   sql: string
+  params: Array<string | boolean | null>
 }
 
 type UpdateStatement = {
@@ -427,35 +428,41 @@ function compileInsert(sql: string): InsertStatement {
   }
 }
 
-function readMutationLiteral(source: string) {
+function readMutationLiteral(source: string, params: Array<string | boolean | null> = []) {
+  const parameter = source.trim().match(/^\$(\d+)$/)
+  if (parameter) {
+    const index = Number(parameter[1]) - 1
+    if (index < 0 || index >= params.length) invalid('A SQL parameter is missing for this control reference.')
+    return params[index]
+  }
   const parsed = readLiteral(source, false)
   if (parsed.remainder.trim()) invalid('Use a literal value in UPDATE and DELETE statements.')
   if (parsed.value && typeof parsed.value === 'object') invalid('DEFAULT cannot be used in UPDATE or DELETE statements.')
   return parsed.value as string | boolean | null
 }
 
-function parseWhere(source: string) {
+function parseWhere(source: string, params: Array<string | boolean | null> = []) {
   const match = source.match(/^([a-z_][a-z0-9_]{0,62})\s*=\s*([\s\S]+)$/i)
   if (!match) invalid('UPDATE and DELETE need one equality condition on a primary-key column.')
-  const whereValue = readMutationLiteral(match[2])
+  const whereValue = readMutationLiteral(match[2], params)
   if (whereValue === null) invalid('Primary-key comparisons cannot use NULL.')
   return { whereColumn: normalizeClassLabTableName(match[1]), whereValue }
 }
 
-function compileUpdate(sql: string): UpdateStatement {
+function compileUpdate(sql: string, params: Array<string | boolean | null> = []): UpdateStatement {
   const match = sql.match(/^UPDATE\s+([a-z_][a-z0-9_]{0,62}(?:\s*\.\s*[a-z_][a-z0-9_]{0,62})?)\s+SET\s+([\s\S]+?)\s+WHERE\s+([\s\S]+)$/i)
   if (!match) invalid('Use UPDATE table SET column = value WHERE primary_key = value.')
   const table = normalizeTarget(match[1])
   const assignments = splitTopLevel(match[2]).map((part) => {
     const assignment = part.match(/^([a-z_][a-z0-9_]{0,62})\s*=\s*([\s\S]+)$/i)
     if (!assignment) invalid('Each UPDATE assignment must set one column to a literal value.')
-    return { column: normalizeClassLabTableName(assignment[1]), value: readMutationLiteral(assignment[2]) }
+    return { column: normalizeClassLabTableName(assignment[1]), value: readMutationLiteral(assignment[2], params) }
   })
   if (!assignments.length || assignments.length > 40 || new Set(assignments.map(({ column }) => column)).size !== assignments.length) {
     invalid('UPDATE must set between one and 40 unique columns.')
   }
   if (assignments.some(({ column }) => column === 'group_label')) invalid('group_label is managed by the lab.')
-  return { action: 'update', table, assignments, ...parseWhere(match[3]) }
+  return { action: 'update', table, assignments, ...parseWhere(match[3], params) }
 }
 
 function compileDelete(sql: string): DeleteStatement {
@@ -464,11 +471,15 @@ function compileDelete(sql: string): DeleteStatement {
   return { action: 'delete', table: normalizeTarget(match[1]), ...parseWhere(match[2]) }
 }
 
-export function parseClassLabStatement(input: unknown): ClassLabStatement {
+export function parseClassLabStatement(input: unknown, suppliedParams: unknown = []): ClassLabStatement {
+  if (!Array.isArray(suppliedParams) || suppliedParams.length > 100 || suppliedParams.some((value) => !['string', 'boolean'].includes(typeof value) && value !== null || typeof value === 'string' && value.length > 10_000)) {
+    invalid('SQL parameters must be a list of at most 100 strings, booleans, or null values.')
+  }
+  const params = suppliedParams as Array<string | boolean | null>
   const sql = validateEnvelope(input)
   if (/^CREATE\b/i.test(sql)) return compileCreate(sql)
   if (/^INSERT\b/i.test(sql)) return compileInsert(sql)
-  if (/^UPDATE\b/i.test(sql)) return compileUpdate(sql)
+  if (/^UPDATE\b/i.test(sql)) return compileUpdate(sql, params)
   if (/^DELETE\b/i.test(sql)) return compileDelete(sql)
   if (/^(?:SELECT|WITH)\b/i.test(sql)) {
     const query = validateStudentSelect(sql)
@@ -476,7 +487,7 @@ export function parseClassLabStatement(input: unknown): ClassLabStatement {
     if (/\b(?:pg_catalog|information_schema|pg_[a-z0-9_]*|current_setting|set_config)\b/i.test(scan)) {
       invalid('System catalogs and session settings are not available in the classroom SQL lab.')
     }
-    return { action: 'select', sql: query }
+    return { action: 'select', sql: query, params }
   }
   invalid('The classroom editor supports CREATE TABLE, INSERT, SELECT, and primary-key UPDATE or DELETE statements only.')
 }
